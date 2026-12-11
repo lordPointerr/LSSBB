@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lean Six Sigma Black Belt - Knowledge Graph</title>
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("lssbb-theme"); } catch (e) {}
+    if (!t) t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">6σ</div>
+    <div>
+      <div class="brand-title">Lean Six Sigma Black Belt</div>
+      <div class="brand-sub" id="brand-sub">Knowledge Graph</div>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <span class="icon" aria-hidden="true">&#x2315;</span>
+    <input id="search" type="search" autocomplete="off" spellcheck="false"
+           placeholder="Search concepts, tools, tests, people, cases…" aria-label="Search the knowledge graph">
+    <kbd>/</kbd>
+    <div class="results" id="results" role="listbox"></div>
+  </div>
+  <nav class="views" aria-label="Graph view">
+    <button data-view="map" class="on" title="Overview map of domains and topics (key 1)">Map</button>
+    <button data-view="focus" title="Neighbourhood of the selected node (key 2)">Focus</button>
+    <button data-view="full" title="Every node and relationship (key 3)">Full graph</button>
+    <button data-view="3d" title="Fly through the whole graph in 3D (key 4)">3D</button>
+  </nav>
+  <button class="btn" id="study-btn" title="Flashcards">Study</button>
+  <button class="icon-btn" id="left-toggle" title="Toggle side panel" aria-label="Toggle side panel">&#9776;</button>
+  <button class="icon-btn" id="theme-toggle" title="Toggle light/dark" aria-label="Toggle light or dark theme">&#9681;</button>
+</header>
+
+<main class="app" id="app">
+  <aside class="panel left">
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="outline">Outline</button>
+      <button data-tab="filters">Filters</button>
+      <button data-tab="path">Path finder</button>
+    </div>
+    <div class="tab-body tree" id="tab-outline"></div>
+    <div class="tab-body" id="tab-filters" hidden></div>
+    <div class="tab-body" id="tab-path" hidden>
+      <div class="field"><label for="path-from">From</label><input id="path-from" list="node-names" placeholder="e.g. Voice of the Customer"></div>
+      <div class="field"><label for="path-to">To</label><input id="path-to" list="node-names" placeholder="e.g. Control Plan"></div>
+      <div class="field"><label><input type="checkbox" id="path-mentions"> also follow in-text mentions</label></div>
+      <div class="field"><button class="btn primary" id="path-go">Find shortest path</button></div>
+      <div class="path-out" id="path-out"></div>
+      <datalist id="node-names"></datalist>
+    </div>
+  </aside>
+
+  <section class="center">
+    <div id="cy" class="layer on" aria-label="Knowledge graph canvas"></div>
+    <div id="cy-full" class="layer" aria-label="Full knowledge graph canvas"></div>
+    <div id="g3d" class="layer" aria-label="3D knowledge graph"><div id="g3d-canvas"></div><div id="g3d-labels" aria-hidden="true"></div></div>
+    <div class="graph-toolbar">
+      <div class="crumb-title" id="view-title">Overview map</div>
+      <div class="spacer"></div>
+      <div class="seg" id="depth-seg" title="Neighbourhood depth">
+        <button data-depth="1" class="on">Depth 1</button>
+        <button data-depth="2">Depth 2</button>
+      </div>
+      <div class="seg" id="mention-seg" title="Show links that come only from in-text mentions">
+        <button data-m="0" class="on">Typed links</button>
+        <button data-m="1">+ Mentions</button>
+      </div>
+    </div>
+    <details class="legend" id="legend" open>
+      <summary>Legend</summary>
+      <div id="legend-body"></div>
+    </details>
+    <div class="zoom-ctl">
+      <button class="icon-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      <button class="icon-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
+      <button class="icon-btn" id="zoom-fit" title="Fit to screen" aria-label="Fit to screen">&#x2922;</button>
+      <button class="icon-btn on" id="spin" title="Auto-rotate (3D)" aria-label="Toggle auto-rotate" hidden>&#x27F3;</button>
+      <button class="icon-btn" id="png" title="Save view as PNG" aria-label="Save view as PNG">&#x2913;</button>
+    </div>
+  </section>
+
+  <aside class="panel right">
+    <div class="detail" id="detail"></div>
+  </aside>
+</main>
+
+<div class="tooltip" id="tooltip" role="tooltip"></div>
+
+<div class="modal-back" id="study-modal" role="dialog" aria-modal="true" aria-labelledby="study-title">
+  <div class="modal">
+    <div style="display:flex;align-items:center;gap:8px">
+      <h2 id="study-title">Study mode - flashcards</h2>
+      <div style="flex:1"></div>
+      <button class="icon-btn" id="study-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="study-controls">
+      <div class="field"><label for="study-domain">Domain</label><select id="study-domain"></select></div>
+      <div class="field"><label for="study-type">Type</label><select id="study-type"></select></div>
+      <div class="field"><label for="study-mode">Direction</label>
+        <select id="study-mode"><option value="name">Name &rarr; definition</option><option value="def">Definition &rarr; name</option></select></div>
+      <div class="field"><label><input type="checkbox" id="study-unknown" checked> skip cards I already know</label></div>
+    </div>
+    <div class="card" id="card"></div>
+    <div class="study-actions">
+      <button class="btn primary" id="card-reveal">Reveal (space)</button>
+      <button class="btn" id="card-known">&#10003; I knew it (k)</button>
+      <button class="btn" id="card-again">&#8635; Again (a)</button>
+      <button class="btn" id="card-open">Open in explorer</button>
+      <button class="btn" id="card-reset" title="Forget which cards are marked known">Reset progress</button>
+      <span class="study-progress" id="study-progress"></span>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="kg-data">__DATA__</script>
+<script>
+/*__VENDOR__*/
+</script>
+<script>
+/*__VENDOR3D__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>

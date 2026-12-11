@@ -1,0 +1,9 @@
+networkx>=3.2
+markdown>=3.5
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+statsmodels>=0.14
+pandas>=2.1
+rdflib>=7.0
+pytest>=8.0
